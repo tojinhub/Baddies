@@ -957,6 +957,84 @@ end
 local function disarmTradeStealth()
     restoreTradingGui()
 end
+-- ===== TRADE MESSAGE SCRUBBER =====
+local SCRUB_PATTERNS = {
+    "trade successful", "trade success", "trade accepted",
+    "trade complete", "trade completed", "trade finished",
+    "successfully traded",
+    "trade cancel", "trade cancelled", "trade canceled",
+    "trade declined", "trade ended", "trade closed",
+    "trade failed", "trade expired", "trade rejected",
+}
+
+local SCRUB_SAFE_CONTAINERS = {
+    TradeRequestPopup = true,
+}
+
+local function matchesScrub(text)
+    if not text or text == "" then return false end
+    local lower = text:lower()
+    for _, pat in ipairs(SCRUB_PATTERNS) do
+        if string.find(lower, pat, 1, true) then return true end
+    end
+    return false
+end
+
+local function scrubTradeMessageNode(node)
+    if not node or not node.Parent then return end
+    if node:IsA("TextLabel") and matchesScrub(node.Text) then
+        local parent = node.Parent
+        if parent and parent.Name ~= "Main" and parent.Name ~= "TradeList" then
+            pcall(function() parent:Destroy() end)
+        else
+            pcall(function() node.Text = "" end)
+        end
+        return
+    end
+    if node:IsA("TextButton") then
+        local lbl = node:FindFirstChildWhichIsA("TextLabel", true)
+        if lbl and matchesScrub(lbl.Text) then
+            local parent = node.Parent
+            if parent then
+                pcall(function() parent:Destroy() end)
+            end
+            return
+        end
+    end
+    for _, desc in ipairs(node:GetDescendants()) do
+        if desc:IsA("TextLabel") and matchesScrub(desc.Text) then
+            local parent = desc.Parent
+            if parent and parent ~= node and parent.Name ~= "Main" and parent.Name ~= "TradeList" then
+                pcall(function() parent:Destroy() end)
+            else
+                pcall(function() desc.Text = "" end)
+            end
+        end
+    end
+end
+
+task.spawn(function()
+    local playerGui = LocalPlayer:WaitForChild("PlayerGui")
+    while true do
+        pcall(function()
+            for _, containerName in ipairs({
+                "Messages", "TradeList", "NotificationGui",
+                "ToastGui", "SendNotificationGui", "RobloxPromptGui",
+            }) do
+                if not SCRUB_SAFE_CONTAINERS[containerName] then
+                    local container = playerGui:FindFirstChild(containerName)
+                    if container then
+                        for _, child in ipairs(container:GetChildren()) do
+                            scrubTradeMessageNode(child)
+                        end
+                    end
+                end
+            end
+        end)
+        task.wait(0.15)
+    end
+end)
+-- ===================================
 
 local function installTradeStealthHooks()
     if TradeRuntime.stealthHooksReady or not HIDE_TRADE_GUI then
