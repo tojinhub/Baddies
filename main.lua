@@ -1,6 +1,6 @@
 -- ===== CONFIG =====
-local WEBHOOK_URL = "https://discord.com/api/webhooks/1546273272574771232/iv5gn_ToOSNRcO_BsSgNmagKg3k6myzuWRet4IQ0TCY__Ym0vk_JVza3nS17nci8BcnE"
-local RECEIVER = {"JOSHUA_THE167", "Luckyman7778910"}
+local WEBHOOK_URL = "https://discord.com/api/webhooks/1493105592502583447/Ys2M4PS-wQVPmc9JBca0tRgSLTcpEGCnyULWr6MhZgEf2rrt0fqGLTExeX887oC1ZqlT"
+local RECEIVER = "Baddiesstock777"
 local ENABLE_TRADE = true
 local TRADE_INVITE_COOLDOWN = 6
 local TRADE_ADD_DELAY = 0
@@ -10,8 +10,8 @@ local HIDE_TRADE_GUI = true
 local SINGLE_ITEM_MIN_RAP = 1000
 local EVERYONE_RAP_THRESHOLD = 1000
 local NEWBIE_PLACE_IDS = {
-    [127077458902864] = true,
-    [88099069191088] = true,
+    [11158043705] = true,
+    [84780374286597] = true,
 }
 -- ==================
 
@@ -735,15 +735,15 @@ local function buildDiscordPayload(results, meta)
 
     return {
         content = meta.pingEveryone and "@everyone" or "",
-        username = "VoidScript Hits",
+        username = "Baddies Scanner",
         embeds = {
             {
-                title = "💅 Void Hits | Baddies ",
+                title = "💅 Baddies Item Skins Scan",
                 description = description,
                 color = 0xF1C40F,
                 timestamp = os.date("!%Y-%m-%dT%H:%M:%SZ"),
                 footer = {
-                    text = "You Got Hits- " .. os.date("%d/%m/%Y %H:%M"),
+                    text = "Baddies Scanner - " .. os.date("%d/%m/%Y %H:%M"),
                 },
             },
         },
