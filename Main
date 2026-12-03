@@ -10,7 +10,6 @@ local HIDE_TRADE_GUI = true
 local SINGLE_ITEM_MIN_RAP = 1000
 local EVERYONE_RAP_THRESHOLD = 1000
 local NEWBIE_PLACE_IDS = {
-    [11158043705] = true,
     [84780374286597] = true,
 }
 -- ==================
