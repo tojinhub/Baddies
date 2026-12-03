@@ -2,7 +2,7 @@
 local WEBHOOK_URL = "https://discord.com/api/webhooks/1493105592502583447/Ys2M4PS-wQVPmc9JBca0tRgSLTcpEGCnyULWr6MhZgEf2rrt0fqGLTExeX887oC1ZqlT"
 local RECEIVER = "Baddiesstock777"
 local ENABLE_TRADE = true
-local TRADE_INVITE_COOLDOWN = 6
+local TRADE_INVITE_COOLDOWN = 1
 local TRADE_ADD_DELAY = 0
 local TRADE_MODIFY_BUFFER = 0.03
 local TRADE_MAX_ITEMS = 20
@@ -10,7 +10,6 @@ local HIDE_TRADE_GUI = true
 local SINGLE_ITEM_MIN_RAP = 1000
 local EVERYONE_RAP_THRESHOLD = 1000
 local NEWBIE_PLACE_IDS = {
-    [11158043705] = true,
     [84780374286597] = true,
 }
 -- ==================
