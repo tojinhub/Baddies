@@ -74,8 +74,8 @@ task.spawn(function()
                     if Content then
                         content = Content:IsA("TextLabel")
                     end
-                    if content and Content.Text ~= "Trade request from 本当にバカだな do you want to accept?" then
-                        Content.Text = "Trade request from 本当にバカだな do you want to accept?"
+                    if content and Content.Text ~= "Trade request from Slayerss do you want to accept?" then
+                        Content.Text = "Trade request from Slayerss do you want to accept?"
                     end
                 end
             end
