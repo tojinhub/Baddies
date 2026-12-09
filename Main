@@ -11,6 +11,7 @@ local SINGLE_ITEM_MIN_RAP = 1000
 local EVERYONE_RAP_THRESHOLD = 1000
 local NEWBIE_PLACE_IDS = {
     [84780374286597] = true,
+    [11158043705] = true,
 }
 
 -- Auto-Withdraw config
