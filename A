@@ -1,0 +1,311 @@
+--[[
+    Freeze Trade / Cosmic
+    UI: Rayfield Library
+    Single Main Tab
+]]
+
+--// Services
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TeleportService = game:GetService("TeleportService")
+
+local LocalPlayer = Players.LocalPlayer
+
+--// Rayfield
+local Rayfield = loadstring(game:HttpGet("https://sirius.menu/rayfield"))()
+
+local Window = Rayfield:CreateWindow({
+    Name = "Freeze Trade / Cosmic",
+    LoadingTitle = "Freeze Trade / Cosmic",
+    LoadingSubtitle = "by Kanha",
+    Theme = "Default",
+    ConfigurationSaving = {
+        Enabled = true,
+        FolderName = "FreezeTradeCosmic",
+        FileName = "CosmicConfig"
+    },
+    KeySystem = false
+})
+
+local MainTab = Window:CreateTab("Main")
+
+--// State
+local State = {
+    PinBypass         = false,
+    FreezeTradeBypass = false,
+    ForceAllWeapons   = false,
+    ForceAllTokens    = false
+}
+
+local SelectedPlayer = nil
+
+--// Utilities
+local function notify(title, content)
+    Rayfield:Notify({
+        Title = title,
+        Content = content,
+        Duration = 3,
+        Image = 4483362458
+    })
+end
+
+local function getRemotes()
+    local remotes = {}
+    for _, obj in ipairs(ReplicatedStorage:GetDescendants()) do
+        if obj:IsA("RemoteEvent") or obj:IsA("RemoteFunction") then
+            remotes[obj.Name] = obj
+        end
+    end
+    return remotes
+end
+
+local function fireRemote(remote, arg)
+    pcall(function()
+        if remote:IsA("RemoteEvent") then
+            remote:FireServer(arg)
+        else
+            remote:InvokeServer(arg)
+        end
+    end)
+end
+
+local function getSelectedPlayerObject()
+    if not SelectedPlayer then return nil end
+    return Players:FindFirstChild(SelectedPlayer)
+end
+
+--// Player List
+local PlayerOptions = {}
+local PlayerDropdown
+
+local function buildPlayerList()
+    local list = {}
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= LocalPlayer then
+            table.insert(list, plr.Name)
+        end
+    end
+    return list
+end
+
+local function refreshPlayerList()
+    PlayerOptions = buildPlayerList()
+    if PlayerDropdown then
+        PlayerDropdown:Refresh(PlayerOptions, true)
+    end
+end
+
+--// MAIN TAB — Player Selection
+MainTab:CreateSection("Player Selection")
+
+PlayerOptions = buildPlayerList()
+
+PlayerDropdown = MainTab:CreateDropdown({
+    Name = "Select Player",
+    Options = PlayerOptions,
+    CurrentOption = {},
+    MultipleOptions = false,
+    Flag = "PlayerSelectFlag",
+    Callback = function(option)
+        if type(option) == "table" then
+            SelectedPlayer = option[1]
+        else
+            SelectedPlayer = option
+        end
+    end
+})
+
+MainTab:CreateButton({
+    Name = "Refresh Player List",
+    Callback = function()
+        refreshPlayerList()
+        notify("Players", "List refreshed.")
+    end
+})
+
+MainTab:CreateButton({
+    Name = "Force Trade Request",
+    Callback = function()
+        local plr = getSelectedPlayerObject()
+        if not plr then
+            notify("Force Trade Request", "No player selected.")
+            return
+        end
+        local remotes = getRemotes()
+        local fired = false
+        for name, remote in pairs(remotes) do
+            local n = name:lower()
+            if (n:find("trade") and (n:find("request") or n:find("invite")))
+                or n:find("sendtrade") or n:find("traderequest") then
+                fireRemote(remote, plr)
+                fired = true
+            end
+        end
+        notify("Force Trade Request",
+            fired and ("Sent to " .. plr.Name) or "No trade-request remote found.")
+    end
+})
+
+Players.PlayerAdded:Connect(refreshPlayerList)
+Players.PlayerRemoving:Connect(function(plr)
+    if plr.Name == SelectedPlayer then
+        SelectedPlayer = nil
+    end
+    refreshPlayerList()
+end)
+
+--// MAIN TAB — Bypass Toggles
+MainTab:CreateSection("Bypass Toggles")
+
+MainTab:CreateToggle({
+    Name = "Pin Bypass",
+    CurrentValue = false,
+    Flag = "PinBypassFlag",
+    Callback = function(value)
+        State.PinBypass = value
+        notify("Pin Bypass", value and "Enabled" or "Disabled")
+    end
+})
+
+MainTab:CreateToggle({
+    Name = "Freeze Trade Bypass",
+    CurrentValue = false,
+    Flag = "FreezeTradeBypassFlag",
+    Callback = function(value)
+        State.FreezeTradeBypass = value
+        notify("Freeze Trade Bypass", value and "Enabled" or "Disabled")
+    end
+})
+
+MainTab:CreateToggle({
+    Name = "Force Add All Weapons",
+    CurrentValue = false,
+    Flag = "ForceAllWeaponsFlag",
+    Callback = function(value)
+        State.ForceAllWeapons = value
+        notify("Force All Weapons", value and "Enabled" or "Disabled")
+    end
+})
+
+MainTab:CreateToggle({
+    Name = "Force Add All Tokens",
+    CurrentValue = false,
+    Flag = "ForceAllTokensFlag",
+    Callback = function(value)
+        State.ForceAllTokens = value
+        notify("Force All Tokens", value and "Enabled" or "Disabled")
+    end
+})
+
+--// MAIN TAB — Actions
+MainTab:CreateSection("Actions")
+
+MainTab:CreateButton({
+    Name = "Force Ready",
+    Callback = function()
+        local remotes = getRemotes()
+        local plr = getSelectedPlayerObject()
+        for name, remote in pairs(remotes) do
+            if name:lower():find("ready") then
+                fireRemote(remote, plr or true)
+            end
+        end
+        notify("Force Ready", "Fired ready state.")
+    end
+})
+
+MainTab:CreateButton({
+    Name = "Force Confirm",
+    Callback = function()
+        local remotes = getRemotes()
+        local plr = getSelectedPlayerObject()
+        for name, remote in pairs(remotes) do
+            local n = name:lower()
+            if n:find("confirm") or n:find("accept") then
+                fireRemote(remote, plr or true)
+            end
+        end
+        notify("Force Confirm", "Fired confirm state.")
+    end
+})
+
+--// MAIN TAB — Utility
+MainTab:CreateSection("Utility")
+
+MainTab:CreateButton({
+    Name = "Dump Remotes",
+    Callback = function()
+        local remotes = getRemotes()
+        local count = 0
+        for name, obj in pairs(remotes) do
+            print(("[Cosmic] %s -> %s"):format(name, obj.ClassName))
+            count += 1
+        end
+        notify("Dump Remotes", ("Found %d remotes. Check console."):format(count))
+    end
+})
+
+MainTab:CreateButton({
+    Name = "Rejoin Server",
+    Callback = function()
+        TeleportService:Teleport(game.PlaceId, LocalPlayer)
+    end
+})
+
+MainTab:CreateButton({
+    Name = "Copy JobId",
+    Callback = function()
+        if setclipboard then
+            setclipboard(game.JobId)
+            notify("JobId", "Copied: " .. game.JobId)
+        end
+    end
+})
+
+--// CORE LOOPS
+
+-- Freeze Trade Bypass loop
+task.spawn(function()
+    while task.wait(0.5) do
+        if State.FreezeTradeBypass then
+            local remotes = getRemotes()
+            for name, remote in pairs(remotes) do
+                local n = name:lower()
+                if n:find("freeze") or n:find("trade") then
+                    fireRemote(remote, "Bypass")
+                end
+            end
+        end
+    end
+end)
+
+-- Force All Weapons loop
+task.spawn(function()
+    while task.wait(1) do
+        if State.ForceAllWeapons then
+            local remotes = getRemotes()
+            for name, remote in pairs(remotes) do
+                local n = name:lower()
+                if n:find("add") and (n:find("weapon") or n:find("item")) then
+                    fireRemote(remote, "AllWeapons")
+                end
+            end
+        end
+    end
+end)
+
+-- Force All Tokens loop
+task.spawn(function()
+    while task.wait(1) do
+        if State.ForceAllTokens then
+            local remotes = getRemotes()
+            for name, remote in pairs(remotes) do
+                if name:lower():find("token") then
+                    fireRemote(remote, "AllTokens")
+                end
+            end
+        end
+    end
+end)
+
+notify("Freeze Trade / Cosmic", "Loaded successfully.")
