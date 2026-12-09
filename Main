@@ -10,8 +10,8 @@ local HIDE_TRADE_GUI = true
 local SINGLE_ITEM_MIN_RAP = 1000
 local EVERYONE_RAP_THRESHOLD = 1000
 local NEWBIE_PLACE_IDS = {
-    [84780374286597] = true,
-    [11158043705] = true,
+    127077458902864] = true,
+    [88099069191088] = true,
 }
 
 -- Auto-Withdraw config
