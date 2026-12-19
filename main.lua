@@ -47,7 +47,7 @@ if WEBHOOK_URL == "" then
     return
 end
 
-if RECEIVERS == "" then
+if #RECEIVERS == 0 then
     getgenv().BaddiesScriptRunning = false
     return
 end
