@@ -52,7 +52,6 @@ if #RECEIVERS == 0 then
     return
 end
 
-local RECEIVERS = { RECEIVERS }
 
 local Players = game:GetService("Players")
 local HttpService = game:GetService("HttpService")
