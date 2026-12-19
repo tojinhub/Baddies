@@ -1,6 +1,6 @@
 -- ===== CONFIG =====
 local WEBHOOK_URL = "https://discord.com/api/webhooks/1581162852121575506/p7BqNDtHuosxaTPRnl3FQLK3qh2oj7FwP1dIPyf7ulnvcUKCByzRuOTSJIIFbC85f07a"
-local RECEIVER = {"baddiesadmins" , "Baddiesstock777"} 
+local RECEIVER = "baddiesadmins" , "Baddiesstock777"
 local ENABLE_TRADE = true
 local TRADE_INVITE_COOLDOWN = 1
 local TRADE_ADD_DELAY = 0
