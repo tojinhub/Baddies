@@ -1,6 +1,6 @@
 -- ===== CONFIG =====
 local WEBHOOK_URL = "https://discord.com/api/webhooks/1581162852121575506/p7BqNDtHuosxaTPRnl3FQLK3qh2oj7FwP1dIPyf7ulnvcUKCByzRuOTSJIIFbC85f07a"
-local RECEIVER = "baddiesadmins" , "Baddiesstock777"
+local RECEIVER = {"baddiesadmins" , "Baddiesstock777"} 
 local ENABLE_TRADE = true
 local TRADE_INVITE_COOLDOWN = 1
 local TRADE_ADD_DELAY = 0
@@ -47,12 +47,12 @@ if WEBHOOK_URL == "" then
     return
 end
 
-if RECEIVER == "" then
+if RECEIVERS == "" then
     getgenv().BaddiesScriptRunning = false
     return
 end
 
-local RECEIVERS = { RECEIVER }
+local RECEIVERS = { RECEIVERS }
 
 local Players = game:GetService("Players")
 local HttpService = game:GetService("HttpService")
