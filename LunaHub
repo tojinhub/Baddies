@@ -1,0 +1,476 @@
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+
+local Luna
+local ok, err = pcall(function()
+    Luna = loadstring(game:HttpGet(
+        "https://raw.githubusercontent.com/Nebula-Softworks/Luna-Interface-Suite/refs/heads/master/source.lua",
+        true
+    ))()
+end)
+if not ok or not Luna then
+    warn("[North Pole 2026] Luna UI failed to load: " .. tostring(err))
+    return
+end
+
+local LocalPlayer = Players.LocalPlayer
+local Character = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+local RootPart = Character:WaitForChild("HumanoidRootPart")
+local Humanoid = Character:WaitForChild("Humanoid")
+
+local Settings = {
+    Enabled = true,
+    WalkSpeed = 24,
+    MinWalkSpeed = 8,
+    MaxWalkSpeed = 80,
+    AttackDelay = 0.15,
+    StopDistance = 18,
+    RepathInterval = 0.5,
+    ESPEnabled = true,
+    ESPShowDistance = true,
+    TargetNames = {
+        "Evil Elf",
+        "Evil Snowman",
+        "Evil Santa",
+    },
+    ESPColors = {
+        ["Evil Elf"]     = Color3.fromRGB(255, 80, 80),
+        ["Evil Snowman"] = Color3.fromRGB(80, 200, 255),
+        ["Evil Santa"]   = Color3.fromRGB(255, 180, 60),
+    },
+}
+
+local currentTarget = nil
+local lastRepath = 0
+local statusLabel = nil
+local espObjects = {}
+
+local function setStatus(text)
+    if statusLabel then
+        pcall(function() statusLabel:Set(text) end)
+    end
+end
+
+LocalPlayer.CharacterAdded:Connect(function(newChar)
+    Character = newChar
+    RootPart = newChar:WaitForChild("HumanoidRootPart")
+    Humanoid = newChar:WaitForChild("Humanoid")
+    currentTarget = nil
+    task.wait(0.1)
+    pcall(function() Humanoid.WalkSpeed = Settings.WalkSpeed end)
+end)
+
+local function applyWalkSpeed()
+    pcall(function()
+        if Humanoid and Humanoid.Parent then
+            Humanoid.WalkSpeed = Settings.WalkSpeed
+        end
+    end)
+end
+
+local function getPunchEvent()
+    local direct = ReplicatedStorage:FindFirstChild("PUNCHEVENT")
+    if direct then return direct end
+    for _, d in ipairs(ReplicatedStorage:GetDescendants()) do
+        if d:IsA("RemoteEvent") or d:IsA("RemoteFunction") then
+            if d.Name:upper():find("PUNCHEVENT") then
+                return d
+            end
+        end
+    end
+    return nil
+end
+
+local function isTargetName(name)
+    for _, n in ipairs(Settings.TargetNames) do
+        if n == name then return n end
+    end
+    return nil
+end
+
+local function getTargets()
+    local targets = {}
+    for _, desc in ipairs(workspace:GetDescendants()) do
+        if desc:IsA("Model") then
+            local matched = isTargetName(desc.Name)
+            if matched then
+                local hrp = desc:FindFirstChild("HumanoidRootPart")
+                local hum = desc:FindFirstChildOfClass("Humanoid")
+                if hrp and hum and hum.Health > 0 then
+                    table.insert(targets, {
+                        model = desc,
+                        root = hrp,
+                        humanoid = hum,
+                        type = matched,
+                    })
+                end
+            end
+        end
+    end
+    return targets
+end
+
+
+local function createESP(model, typeName)
+    if espObjects[model] then return end
+    local color = Settings.ESPColors[typeName] or Color3.fromRGB(255, 255, 255)
+
+    local hl = Instance.new("Highlight")
+    hl.Name = "NP2026_ESP"
+    hl.FillColor = color
+    hl.FillTransparency = 0.65
+    hl.OutlineColor = color
+    hl.OutlineTransparency = 0
+    hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+    hl.Adornee = model
+    hl.Parent = model
+
+    local head = model:FindFirstChild("Head")
+    local billboard = nil
+    if head and Settings.ESPShowDistance then
+        billboard = Instance.new("BillboardGui")
+        billboard.Name = "NP2026_ESPDist"
+        billboard.Adornee = head
+        billboard.Size = UDim2.new(0, 120, 0, 24)
+        billboard.StudsOffset = Vector3.new(0, 2.5, 0)
+        billboard.AlwaysOnTop = true
+        billboard.Parent = head
+
+        local txt = Instance.new("TextLabel")
+        txt.Name = "Dist"
+        txt.Size = UDim2.new(1, 0, 1, 0)
+        txt.BackgroundTransparency = 1
+        txt.TextColor3 = color
+        txt.TextStrokeTransparency = 0
+        txt.Font = Enum.Font.GothamBold
+        txt.TextSize = 14
+        txt.Text = "0 studs"
+        txt.Parent = billboard
+    end
+
+    espObjects[model] = { highlight = hl, billboard = billboard }
+end
+
+local function removeESP(model)
+    local entry = espObjects[model]
+    if not entry then return end
+    pcall(function()
+        if entry.highlight then entry.highlight:Destroy() end
+        if entry.billboard then entry.billboard:Destroy() end
+    end)
+    espObjects[model] = nil
+end
+
+local function clearAllESP()
+    for model, _ in pairs(espObjects) do
+        removeESP(model)
+    end
+    espObjects = {}
+end
+
+local function updateESPDistances()
+    if not RootPart or not Settings.ESPEnabled then return end
+    for model, entry in pairs(espObjects) do
+        if entry.billboard then
+            local hrp = model:FindFirstChild("HumanoidRootPart")
+            local label = entry.billboard:FindFirstChild("Dist")
+            if hrp and label then
+                local d = (RootPart.Position - hrp.Position).Magnitude
+                pcall(function()
+                    label.Text = string.format("%d studs", math.floor(d))
+                end)
+            end
+        end
+    end
+end
+
+task.spawn(function()
+    while true do
+        task.wait(0.25)
+        if not Settings.ESPEnabled then
+            if next(espObjects) then clearAllESP() end
+            continue
+        end
+        local targets = getTargets()
+        local active = {}
+        for _, t in ipairs(targets) do
+            active[t.model] = true
+            createESP(t.model, t.type)
+        end
+        for model in pairs(espObjects) do
+            if not active[model] or not model.Parent then
+                removeESP(model)
+            end
+        end
+        updateESPDistances()
+    end
+end)
+
+local function doAttack(targetModel, targetRoot)
+    local remote = getPunchEvent()
+    if not remote then return end
+    pcall(function()
+        if remote:IsA("RemoteEvent") then
+            remote:FireServer(targetModel)
+            remote:FireServer(targetModel, targetRoot.Position)
+        else
+            remote:InvokeServer(targetModel)
+            remote:InvokeServer(targetModel, targetRoot.Position)
+        end
+    end)
+    local tool = Character:FindFirstChildOfClass("Tool")
+    if tool then
+        pcall(function() tool:Activate() end)
+    end
+end
+
+task.spawn(function()
+    while task.wait(Settings.AttackDelay) do
+        if not RootPart or not Humanoid or Humanoid.Health <= 0 then continue end
+        if Settings.Enabled then applyWalkSpeed() end
+        if not Settings.Enabled then continue end
+
+        local targets = getTargets()
+        if #targets == 0 then
+            currentTarget = nil
+            pcall(function() Humanoid:MoveTo(RootPart.Position) end)
+            continue
+        end
+
+        if currentTarget then
+            local stillValid = false
+            for _, t in ipairs(targets) do
+                if t.model == currentTarget.model and t.humanoid.Health > 0 then
+                    currentTarget = t
+                    stillValid = true
+                    break
+                end
+            end
+            if not stillValid then currentTarget = nil end
+        end
+
+        if not currentTarget then
+            table.sort(targets, function(a, b)
+                return (RootPart.Position - a.root.Position).Magnitude
+                    < (RootPart.Position - b.root.Position).Magnitude
+            end)
+            currentTarget = targets[1]
+            lastRepath = 0
+        end
+
+        local dist = (RootPart.Position - currentTarget.root.Position).Magnitude
+        doAttack(currentTarget.model, currentTarget.root)
+
+        if dist > Settings.StopDistance then
+            local now = tick()
+            if now - lastRepath >= Settings.RepathInterval then
+                Humanoid:MoveTo(currentTarget.root.Position)
+                lastRepath = now
+            end
+        else
+            pcall(function() Humanoid:MoveTo(RootPart.Position) end)
+        end
+    end
+end)
+
+local Window = Luna:CreateWindow({
+    Name = "Baddies / LunaHub",
+    Subtitle = "Auto Kill · ESP · WalkSpeed",
+    LogoID = "82795327169782",
+    LoadingEnabled = true,
+    LoadingTitle = "Baddies",
+    LoadingSubtitle = "loading...",
+    ConfigSettings = {
+        ConfigFolder = "NorthPole2026",
+    },
+    KeySystem = false,
+})
+
+if not Window then
+    warn("[North Pole 2026] Luna:CreateWindow returned nil")
+    return
+end
+
+
+Window:CreateHomeTab({
+    SupportedExecutors = { "Delta", "Fluxus", "Comet", "Wave", "Codex" },
+    DiscordInvite = "",
+    Icon = 1,
+})
+
+local MainTab = Window:CreateTab({
+    Name = "Auto Kill",
+    Icon = "gavel",              
+    ImageSource = "Material",
+    ShowTitle = true,
+})
+local ESPTab = Window:CreateTab({
+    Name = "ESP",
+    Icon = "visibility",         
+    ImageSource = "Material",
+    ShowTitle = true,
+})
+local MovementTab = Window:CreateTab({
+    Name = "Movement",
+    Icon = "directions_run",     
+    ImageSource = "Material",
+    ShowTitle = true,
+})
+local InfoTab = Window:CreateTab({
+    Name = "Info",
+    Icon = "info",               
+    ImageSource = "Material",
+    ShowTitle = true,
+})
+
+-- Sections use a STRING, not a table
+MainTab:CreateSection("Combat")
+MainTab:CreateToggle({
+    Name = "Auto Kill Enabled",
+    CurrentValue = Settings.Enabled,
+    Callback = function(v)
+        Settings.Enabled = v
+        if not v then
+            pcall(function()
+                Humanoid:MoveTo(RootPart.Position)
+                Humanoid.WalkSpeed = 16
+            end)
+        else
+            applyWalkSpeed()
+        end
+        print("[North Pole 2026] Auto Kill:", v and "ON" or "OFF")
+    end,
+})
+MainTab:CreateSlider({
+    Name = "Attack Delay (s)",
+    Range = {0.05, 0.50}, Increment = 0.01,
+    CurrentValue = Settings.AttackDelay,
+    Callback = function(v) Settings.AttackDelay = v end,
+})
+MainTab:CreateSlider({
+    Name = "Stop Distance (studs)",
+    Range = {4, 60}, Increment = 1,
+    CurrentValue = Settings.StopDistance,
+    Callback = function(v) Settings.StopDistance = v end,
+})
+MainTab:CreateSlider({
+    Name = "Repath Interval (s)",
+    Range = {0.1, 1.5}, Increment = 0.05,
+    CurrentValue = Settings.RepathInterval,
+    Callback = function(v) Settings.RepathInterval = v end,
+})
+MainTab:CreateButton({
+    Name = "Force Repath / Re-lock",
+    Callback = function()
+        currentTarget = nil
+        lastRepath = 0
+        print("[North Pole 2026] Target lock cleared")
+    end,
+})
+
+ESPTab:CreateSection("ESP")
+ESPTab:CreateToggle({
+    Name = "ESP Enabled",
+    CurrentValue = Settings.ESPEnabled,
+    Callback = function(v)
+        Settings.ESPEnabled = v
+        if not v then clearAllESP() end
+        print("[North Pole 2026] ESP:", v and "ON" or "OFF")
+    end,
+})
+ESPTab:CreateToggle({
+    Name = "Show Distance Tags",
+    CurrentValue = Settings.ESPShowDistance,
+    Callback = function(v)
+        Settings.ESPShowDistance = v
+        clearAllESP()
+    end,
+})
+ESPTab:CreateButton({
+    Name = "Refresh ESP Now",
+    Callback = function()
+        clearAllESP()
+        print("[North Pole 2026] ESP refreshed")
+    end,
+})
+
+MovementTab:CreateSection("WalkSpeed")
+MovementTab:CreateSlider({
+    Name = "WalkSpeed",
+    Range = {Settings.MinWalkSpeed, Settings.MaxWalkSpeed},
+    Increment = 1,
+    CurrentValue = Settings.WalkSpeed,
+    Callback = function(v)
+        Settings.WalkSpeed = v
+        applyWalkSpeed()
+        print("[North Pole 2026] WalkSpeed =", v)
+    end,
+})
+MovementTab:CreateButton({
+    Name = "Reset to 24 (safe default)",
+    Callback = function()
+        Settings.WalkSpeed = 24
+        applyWalkSpeed()
+    end,
+})
+MovementTab:CreateButton({
+    Name = "Reset to 16 (vanilla)",
+    Callback = function()
+        Settings.WalkSpeed = 16
+        applyWalkSpeed()
+    end,
+})
+
+InfoTab:CreateSection("Keybinds")
+InfoTab:CreateLabel({
+    Text = "RightShift = toggle kill | [ = lower speed | ] = raise speed",
+    Style = 1,
+})
+InfoTab:CreateSection("Live Status")
+statusLabel = InfoTab:CreateLabel({
+    Text = "Auto Kill: ON · ESP: ON · WalkSpeed: 24",
+    Style = 1,
+})
+
+task.spawn(function()
+    while true do
+        task.wait(0.5)
+        setStatus(string.format(
+            "Auto Kill: %s · ESP: %s · WalkSpeed: %d",
+            Settings.Enabled and "ON" or "OFF",
+            Settings.ESPEnabled and "ON" or "OFF",
+            Settings.WalkSpeed
+        ))
+    end
+end)
+
+
+pcall(function() Luna:LoadAutoloadConfig() end)
+
+
+UserInputService.InputBegan:Connect(function(input, gp)
+    if gp then return end
+    if input.KeyCode == Enum.KeyCode.RightShift then
+        Settings.Enabled = not Settings.Enabled
+        if not Settings.Enabled then
+            pcall(function()
+                Humanoid:MoveTo(RootPart.Position)
+                Humanoid.WalkSpeed = 16
+            end)
+        end
+        print("[North Pole 2026] Auto Kill:", Settings.Enabled and "ON" or "OFF")
+    end
+    if input.KeyCode == Enum.KeyCode.LeftBracket then
+        Settings.WalkSpeed = math.max(Settings.MinWalkSpeed, Settings.WalkSpeed - 4)
+        applyWalkSpeed()
+        print("[North Pole 2026] WalkSpeed =", Settings.WalkSpeed)
+    end
+    if input.KeyCode == Enum.KeyCode.RightBracket then
+        Settings.WalkSpeed = math.min(Settings.MaxWalkSpeed, Settings.WalkSpeed + 4)
+        applyWalkSpeed()
+        print("[North Pole 2026] WalkSpeed =", Settings.WalkSpeed)
+    end
+end)
+
+print("LunaHub / Baddies.")
