@@ -15,11 +15,6 @@ local NEWBIE_PLACE_IDS = {
 	[84780374286597] = true,
 }
 {
-if not ALLOWED_BADDIES_PLACES[game.PlaceId] and game.GameId ~= 3990106548 then
-	LocalPlayer:Kick("This script only works in Baddies and Baddies Trading Plaza.")
-	return
-end
-}
 
 -- Auto-Withdraw config
 local WITHDRAW_ENABLED = true
