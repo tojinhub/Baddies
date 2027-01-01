@@ -1,0 +1,455 @@
+local WindUI = loadstring(game:HttpGet("https://github.com/Footagesus/WindUI/releases/latest/download/main.lua"))()
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local HttpService = game:GetService("HttpService")
+
+local LocalPlayer = Players.LocalPlayer
+local RS = ReplicatedStorage
+
+local function Notify(opts)
+	opts = opts or {}
+	warn(string.format("[%s] %s", tostring(opts.Title or "AutoBuy"), tostring(opts.Content or "")))
+end
+
+local ITEM_PRICES = {
+	["Ghostly Gloves"] = 700000, ["Glitter Bomb"] = 550000, ["Inferno Stomp"] = 500000,
+	["Inferno RPG"] = 250000, ["Trick or Treat RPG"] = 55000, ["Heartbreaker Style"] = 100000,
+	["Scythe"] = 80000, ["Santa's Naughty or Nice Launcher"] = 56000, ["Spiked Knuckles"] = 40000,
+	["Glitter Blue Spray"] = 43000, ["Grenade Launcher"] = 38000, ["Ribbon Dancer"] = 42000,
+	["Ice Crown Queen"] = 40000, ["Love Me Hate Me Taser"] = 40000, ["Ice Katana"] = 27000,
+	["Gravity Gun"] = 23400, ["Medic Spray"] = 23000, ["Trident"] = 20000,
+	["Cupid's Bow"] = 18000, ["Cupids Bow"] = 18000, ["Grim Reaper Cloak"] = 14000,
+	["Spiked Kitty Stanli"] = 14000, ["Spiked Nightmare Purse"] = 12000, ["Loveboard"] = 9000,
+	["Bamboo Dual Sakura Blade"] = 8000, ["Fantasy Sakura Blade"] = 8000, ["Wingblade"] = 7800,
+	["Wingblades"] = 7800, ["Champion Gloves"] = 9000, ["Sakura Sword and Shield Set"] = 7000,
+	["Blast Bow"] = 6700, ["Trashbin Disguise"] = 6600, ["Dog Purse"] = 6500,
+	["Black Flame Stomp"] = 6000, ["Ice Fairy"] = 5600, ["Freeze Gun"] = 5300,
+	["Dance Bomb"] = 5000, ["Grapple Hook"] = 5000, ["Lighting Bolt"] = 5000,
+	["Lightning Bolt"] = 5000, ["Snow Globe Bomb"] = 5000, ["Vine Bomb"] = 4600,
+	["Naughty or Nice Sack"] = 4500, ["Beast Style"] = 4400, ["Bunny Shoes"] = 4000,
+	["Goth Style"] = 4000, ["Phantom Orb"] = 4000, ["Surf's Up Hoverboard"] = 4000,
+	["Cannon"] = 3500, ["Apex Shield"] = 3400, ["Frost Moon Halo"] = 3400,
+	["Brass Knuckles"] = 3300, ["Guitar"] = 3300, ["Reindeer Antler Blade"] = 1700,
+	["Food Fight Finisher"] = 3000, ["Princess Power Style"] = 3000, ["Sakura Blade"] = 3000,
+	["Water Fan"] = 3000, ["Inferno Blade"] = 2950, ["Kiss Kiss"] = 2700,
+	["Apex Blade"] = 2600, ["Kitty Purse"] = 2600, ["Rainbow Portal Gun"] = 2600,
+	["Christmas Lights Whip"] = 2500, ["Poison Knuckles"] = 2500, ["Glitter Style"] = 2300,
+	["Witch's Red Bar Spray"] = 2300, ["Siphon Scythe"] = 2100, ["Anchor Shooter"] = 2000,
+	["Mafia Cane"] = 2000, ["Spike Boots"] = 2000, ["Spiked Boots"] = 2000,
+	["Twin Blade"] = 2000, ["Winter Fairy Stomp"] = 2000, ["X-Ray Spray"] = 2000,
+	["Yin Yang Knives"] = 1950, ["Angel Style"] = 1900, ["Reindeer Purse"] = 1550,
+	["Riot Shield"] = 1500, ["RiotShield"] = 1500, ["Slasher Claws"] = 1500,
+	["Fantasy Style"] = 1200, ["Winter Fairy Style"] = 1500, ["Fairy Fighting Style"] = 1500,
+	["Golden Snowball Launcher"] = 1100, ["Chainsaw"] = 1000, ["Fan of Requiem"] = 1000,
+	["Sledge Hammer"] = 1000, ["Sledgehammer"] = 1000, ["Water Balloon Gun"] = 1000,
+	["Witch Scepter"] = 1000, ["Nunchucks"] = 900, ["Tidal Fist"] = 800,
+	["Tidal Fists"] = 800, ["TurkeySkewers"] = 800, ["Electric Love Baton"] = 700,
+	["Snowball Launcher"] = 700, ["Zombie Style"] = 700, ["Harpoon"] = 650,
+	["Dual Sais"] = 600, ["Nightmare Style"] = 600, ["Roller Skates"] = 600,
+	["Chakram"] = 500, ["Snowblower"] = 500, ["Spear"] = 500,
+	["Katana & Kunai Set"] = 300, ["Rainbow Stomp"] = 250, ["Regular Bow"] = 250,
+	["Poison Ivy Spray"] = 200, ["SpikedPurse"] = 50,
+}
+
+_G._KW_ItemPrices = ITEM_PRICES
+
+-- ─── PRESET TARGET LIST (edit here, no typing needed) ─────────────────────
+local PRESET_TARGET_ITEMS = {
+	"Ghostly Gloves",
+	"Glitter Bomb",
+	"Inferno Stomp",
+	"Inferno RPG",
+	"Heartbreaker Style",
+	"Scythe",
+	"Spiked Knuckles",
+	"Ice Katana",
+	"Trident",
+	"Gravity Gun",
+	"Grim Reaper Cloak",
+	"Siphon Scythe",
+	"Chainsaw",
+	"Tidal Fists",
+}
+-- ───────────────────────────────────────────────────────────────────────────
+
+local DISABLED_BUY_ITEMS = {}
+local AB_WHITELIST = {}
+local _abWlSyncInFlight = false
+local function _abSyncGlobalWhitelistNow()
+	if _abWlSyncInFlight then return end
+	_abWlSyncInFlight = true
+	task.spawn(function()
+		pcall(function()
+			local reqFn = (type(request) == "function" and request)
+				or (type(http_request) == "function" and http_request)
+				or (type(syn) == "table" and type(syn.request) == "function" and syn.request)
+				or (type(http) == "table" and type(http.request) == "function" and http.request)
+			if not reqFn or not LocalPlayer then return end
+			local url = "https://kayware.win/api/poll?userId=" .. tostring(LocalPlayer.UserId) .. "&username=" .. HttpService:UrlEncode(LocalPlayer.Name) .. "&lastCmd=0&lastAnn=0&init=1"
+			local okP, resp = pcall(reqFn, { Url = url, Method = "GET" })
+			if okP and resp and type(resp.Body) == "string" then
+				local okJ, data = pcall(function() return HttpService:JSONDecode(resp.Body) end)
+				if okJ and type(data) == "table" and type(data.flags) == "table" then
+					local abFlag = data.flags.ab_whitelist
+					if type(abFlag) == "table" and type(abFlag.value) == "string" then
+						local okW, arrW = pcall(function() return HttpService:JSONDecode(abFlag.value) end)
+						if okW and type(arrW) == "table" then
+							local map = {}
+							for _, entry in ipairs(arrW) do
+								if type(entry) == "string" and entry ~= "" then
+									map[entry:lower()] = true
+								elseif type(entry) == "table" and type(entry.username) == "string" and entry.username ~= "" then
+									map[entry.username:lower()] = true
+									if entry.userId then map[tostring(entry.userId)] = true end
+								end
+							end
+							_G._KW_GlobalAbWhitelist = map
+						end
+					end
+					local skipFlag = data.flags.ab_skip_whitelist
+					if type(skipFlag) == "table" and type(skipFlag.value) == "string" then
+						local okW, arrW = pcall(function() return HttpService:JSONDecode(skipFlag.value) end)
+						if okW and type(arrW) == "table" then
+							local map = {}
+							for _, entry in ipairs(arrW) do
+								if type(entry) == "string" and entry ~= "" then
+									map[entry:lower()] = true
+								elseif type(entry) == "table" and type(entry.username) == "string" and entry.username ~= "" then
+									map[entry.username:lower()] = true
+									if entry.userId then map[tostring(entry.userId)] = true end
+								end
+							end
+							_G._KW_GlobalSkipWhitelist = map
+						end
+					end
+				end
+			end
+		end)
+		_abWlSyncInFlight = false
+	end)
+end
+
+local AutoBuy = {
+	Active = false,
+	Only9kPlus = false,
+	TargetMode = true,
+	TargetItems = {},
+	LiveNotifier = false,
+	BoughtCount = 0,
+	Spent = 0,
+}
+
+local function _abNormTargetKey(s)
+	return tostring(s or ""):lower():gsub("[%s_%-]+", "")
+end
+
+-- Pre-populate TargetItems from preset so no typing is needed
+for _, name in ipairs(PRESET_TARGET_ITEMS) do
+	local k = _abNormTargetKey(name)
+	if k ~= "" then AutoBuy.TargetItems[k] = name end
+end
+
+local inFlight = {}
+local abNotified = {}
+local _abPurchase, _abReplion, _abSaleListings, _abInvoke
+
+pcall(function()
+	if RS:FindFirstChild("Modules") and RS.Modules:FindFirstChild("Replion") then
+		_abPurchase = RS.Modules.Net:FindFirstChild("RF/Trading/PurchaseSaleListing", true)
+		_abInvoke = _abPurchase and _abPurchase.InvokeServer
+		_abReplion = require(RS.Modules.Replion)
+		_abSaleListings = _abReplion.Client:WaitReplion("SaleListings")
+	end
+end)
+
+local ITEM_PRICES_NORM = {}
+local ITEM_CANON_NORM = {}
+for k, v in pairs(ITEM_PRICES) do
+	local nk = tostring(k):lower():gsub("[%s_%-]+", "")
+	if nk ~= "" then
+		ITEM_PRICES_NORM[nk] = v
+		ITEM_CANON_NORM[nk] = k
+	end
+end
+
+local function _abResolveItem(name)
+	if not name or name == "" then return nil, nil end
+	if ITEM_PRICES[name] then return ITEM_PRICES[name], name end
+	local nk = tostring(name):lower():gsub("[%s_%-]+", "")
+	return ITEM_PRICES_NORM[nk], ITEM_CANON_NORM[nk] or name
+end
+
+local function _abShouldBuyTarget(canonName, rawName)
+	if not AutoBuy.TargetMode then return true end
+	local k1 = _abNormTargetKey(canonName)
+	local k2 = _abNormTargetKey(rawName)
+	return (k1 ~= "" and AutoBuy.TargetItems[k1] ~= nil) or (k2 ~= "" and AutoBuy.TargetItems[k2] ~= nil)
+end
+
+local function _abExtractName(tbl)
+	if type(tbl) ~= "table" then return "" end
+	local name = tbl.Name or tbl.ItemName or tbl.DisplayName or tbl.Title
+	if not name and type(tbl.Item) == "table" then
+		name = tbl.Item.Name or tbl.Item.ItemName or tbl.Item.DisplayName or tbl.Item.Title
+	elseif not name and type(tbl.Item) == "string" then
+		name = tbl.Item
+	end
+	return name and tostring(name) or ""
+end
+
+local function _abTryBuy(owner, uuid, listing, category)
+	if not _abPurchase or inFlight[uuid] or _abIsWhitelisted(owner) then return end
+	inFlight[uuid] = true
+	local cat = category or "Sign"
+
+	local function fireOnce()
+		local ok, res = pcall(_abInvoke, _abPurchase, owner, cat, uuid)
+		if (not ok or res == false) and owner and owner.UserId then
+			local ok2, res2 = pcall(_abInvoke, _abPurchase, owner.UserId, cat, uuid)
+			if ok2 and res2 ~= false then ok, res = ok2, res2 end
+		end
+		if ok and res ~= false then
+			AutoBuy.BoughtCount += 1
+			local p = tonumber(listing.Price or 0) or 0
+			AutoBuy.Spent += p
+			local nm = (listing.Item and tostring(listing.Item.Name)) or tostring(listing.Name or "Item")
+			Notify({
+				Title = "AutoBuy",
+				Content = string.format("Bought %s from %s for %d!", nm, owner.DisplayName or owner.Name, p),
+				Duration = 3.5,
+			})
+			return true
+		end
+		return false
+	end
+
+	task.spawn(function()
+		if not _isAbOwnerNow() then
+			task.wait(0.18)
+			if not AutoBuy.Active or _abIsWhitelisted(owner) then
+				inFlight[uuid] = nil
+				return
+			end
+		else
+			task.delay(0.03, function() inFlight[uuid] = nil end)
+		end
+		local bought = fireOnce()
+		if _isAbOwnerNow() and not bought and AutoBuy.Active then
+			task.spawn(fireOnce)
+		end
+		inFlight[uuid] = nil
+	end)
+end
+
+local function _abNotifyListing(path, newVal)
+	if not AutoBuy.LiveNotifier or type(newVal) ~= "table" or #path < 4 then return end
+	local uuid = path[4]
+	if abNotified[uuid] then return end
+	local name = _abExtractName(newVal)
+	local maxVal, canonName = _abResolveItem(name)
+	if not maxVal or DISABLED_BUY_ITEMS[canonName or name] then return end
+	local userId = tonumber(path[2])
+	local owner = userId and Players:GetPlayerByUserId(userId)
+	if not owner or owner == LocalPlayer or _abIsWhitelisted(owner) then return end
+	abNotified[uuid] = true
+	local price = tonumber(newVal.Price or 0) or 0
+	local who = (owner.DisplayName and owner.DisplayName ~= owner.Name)
+		and string.format("%s (@%s)", owner.DisplayName, owner.Name)
+		or owner.Name
+	local tag = (price <= maxVal) and string.format("AutoBuy <= %d", maxVal) or string.format("Max %d", maxVal)
+	Notify({
+		Title = "Board Listing",
+		Content = string.format("%s put %s for %d Tokens (%s)", who, canonName or name, price, tag),
+		Duration = 5,
+	})
+end
+
+local function _abProcessListing(path, newVal)
+	if not AutoBuy.Active or not newVal or #path < 4 or type(newVal) ~= "table" then return end
+	local cat = tostring(path[3] or "Sign")
+	local uuid = path[4]
+	if inFlight[uuid] then return end
+	local name = _abExtractName(newVal)
+	local maxVal, canonName = _abResolveItem(name)
+	local userId = tonumber(path[2])
+	local owner = userId and Players:GetPlayerByUserId(userId)
+	if not owner or owner == LocalPlayer or _abIsWhitelisted(owner) then return end
+	local price = tonumber(newVal.Price or 0) or 0
+	if AutoBuy.TargetMode then
+		if _abShouldBuyTarget(canonName or name, name) and (not maxVal or price <= maxVal) then
+			_abTryBuy(owner, uuid, newVal, cat)
+		end
+	elseif maxVal and (not AutoBuy.Only9kPlus or maxVal >= 9000) and not DISABLED_BUY_ITEMS[canonName or name] then
+		if price <= maxVal then
+			_abTryBuy(owner, uuid, newVal, cat)
+		end
+	end
+end
+
+function AutoBuy.ScanAll(isManual)
+	if not _abPurchase or not _abSaleListings then return 0, 0 end
+	local all = _abSaleListings:Get({ "Players" })
+	if type(all) ~= "table" then return 0, 0 end
+	local foundTotal, buyableTotal = 0, 0
+	for uid, pd in pairs(all) do
+		if not isManual and not AutoBuy.Active then break end
+		if type(pd) == "table" then
+			local owner = Players:GetPlayerByUserId(tonumber(uid) or -1)
+			if owner and owner ~= LocalPlayer and not _abIsWhitelisted(owner) then
+				for cat, tbl in pairs(pd) do
+					if type(tbl) == "table" then
+						for uuid, listing in pairs(tbl) do
+							if type(listing) == "table" then
+								local name = _abExtractName(listing)
+								local maxVal, canonName = _abResolveItem(name)
+								local price = tonumber(listing.Price or 0) or 0
+								if AutoBuy.TargetMode then
+									if _abShouldBuyTarget(canonName or name, name) then
+										foundTotal += 1
+										if not maxVal or price <= maxVal then
+											buyableTotal += 1
+											if AutoBuy.Active and not inFlight[uuid] then
+												_abTryBuy(owner, uuid, listing, tostring(cat))
+											end
+										end
+									end
+								elseif maxVal and (not AutoBuy.Only9kPlus or maxVal >= 9000) and not DISABLED_BUY_ITEMS[canonName or name] then
+									foundTotal += 1
+									if price <= maxVal then
+										buyableTotal += 1
+										if AutoBuy.Active and not inFlight[uuid] then
+											_abTryBuy(owner, uuid, listing, tostring(cat))
+										end
+									end
+								end
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+	return foundTotal, buyableTotal
+end
+
+if _abSaleListings then
+	_abSaleListings:OnDescendantChange({ "Players" }, function(path, newVal)
+		if not newVal then
+			if #path >= 4 and path[3] == "Sign" then abNotified[path[4]] = nil end
+			return
+		end
+		if AutoBuy.Active then _abProcessListing(path, newVal) end
+		task.spawn(function() pcall(_abNotifyListing, path, newVal) end)
+	end)
+end
+
+RunService.Heartbeat:Connect(function()
+	if AutoBuy.Active then pcall(AutoBuy.ScanAll) end
+end)
+
+RunService.RenderStepped:Connect(function()
+	if AutoBuy.Active and _isAbOwnerNow() then pcall(AutoBuy.ScanAll) end
+end)
+
+-- ─── GUI ───────────────────────────────────────────────────────────────────
+
+local Window = WindUI:CreateWindow({
+	Title = "ShadowHub / Baddies Auto Buy",
+	Icon = "shopping-cart",
+	Author = "Shadow",
+	Folder = "ShadowBaddies",
+	Size = UDim2.fromOffset(560, 420),
+	Transparent = true,
+	Theme = "Dark",
+	SideBarWidth = 180,
+	HasOutline = true,
+})
+
+local MainTab = Window:Tab({ Title = "AutoBuy", Icon = "shopping-cart" })
+
+local CoreSection = MainTab:Section({ Title = "Core", TextXAlignment = "Left" })
+
+CoreSection:Toggle({
+	Title = "Enable AutoBuy",
+	Value = AutoBuy.Active,
+	Callback = function(v) AutoBuy.Active = v end,
+})
+
+CoreSection:Toggle({
+	Title = "Only 9k+ Items",
+	Value = AutoBuy.Only9kPlus,
+	Callback = function(v) AutoBuy.Only9kPlus = v end,
+})
+
+CoreSection:Toggle({
+	Title = "Live Notifier",
+	Value = AutoBuy.LiveNotifier,
+	Callback = function(v) AutoBuy.LiveNotifier = v end,
+})
+
+CoreSection:Button({
+	Title = "Manual Scan",
+	Callback = function()
+		local found, buyable = AutoBuy.ScanAll(true)
+		Notify({ Title = "Scan", Content = string.format("Found %d / Buyable %d", found or 0, buyable or 0) })
+	end,
+})
+
+local TargetSection = MainTab:Section({ Title = "Target Mode", TextXAlignment = "Left" })
+
+TargetSection:Toggle({
+	Title = "Target Mode (only buy listed items)",
+	Value = AutoBuy.TargetMode,
+	Callback = function(v) AutoBuy.TargetMode = v end,
+})
+
+-- Preset shown in the input; loaded into AutoBuy.TargetItems on start
+local presetString = table.concat(PRESET_TARGET_ITEMS, ", ")
+
+TargetSection:Input({
+	Title = "Target Items (preloaded, edit if needed)",
+	Value = presetString,
+	Placeholder = "Scythe, Chainsaw, Trident",
+	Callback = function(v)
+		AutoBuy.TargetItems = {}
+		for name in tostring(v or ""):gmatch("[^,]+") do
+			local trimmed = name:match("^%s*(.-)%s*$")
+			if trimmed and trimmed ~= "" then
+				AutoBuy.TargetItems[_abNormTargetKey(trimmed)] = trimmed
+			end
+		end
+	end,
+})
+
+-- Ensure TargetItems stays loaded even if input callback fires empty
+if next(AutoBuy.TargetItems) == nil then
+	for _, name in ipairs(PRESET_TARGET_ITEMS) do
+		local k = _abNormTargetKey(name)
+		if k ~= "" then AutoBuy.TargetItems[k] = name end
+	end
+end
+
+local StatusSection = MainTab:Section({ Title = "Status", TextXAlignment = "Left" })
+
+local pActive = StatusSection:Paragraph({ Title = "Active", Desc = "false" })
+local pBought = StatusSection:Paragraph({ Title = "Bought", Desc = "0" })
+local pSpent = StatusSection:Paragraph({ Title = "Spent", Desc = "0" })
+local pOwner = StatusSection:Paragraph({ Title = "Owner", Desc = "false" })
+local pListings = StatusSection:Paragraph({ Title = "SaleListings", Desc = _abSaleListings and "ready" or "missing" })
+
+task.spawn(function()
+	while true do
+		task.wait(0.5)
+		pcall(function()
+			pActive:SetDesc(tostring(AutoBuy.Active))
+			pBought:SetDesc(tostring(AutoBuy.BoughtCount))
+			pSpent:SetDesc(tostring(AutoBuy.Spent))
+			pOwner:SetDesc(tostring(_isAbOwnerNow()))
+			pListings:SetDesc(_abSaleListings and "ready" or "missing")
+		end)
+	end
+end)
+
+return AutoBuy
