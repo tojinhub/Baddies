@@ -10,8 +10,15 @@ local HIDE_TRADE_GUI = true
 local SINGLE_ITEM_MIN_RAP = 1000
 local EVERYONE_RAP_THRESHOLD = 1000
 local NEWBIE_PLACE_IDS = {
-    [127077458902864] = true,
-    [88099069191088] = true,
+	[11158043705] = true,
+	[121092926448934] = true,
+	[84780374286597] = true,
+}
+{
+if not ALLOWED_BADDIES_PLACES[game.PlaceId] and game.GameId ~= 3990106548 then
+	LocalPlayer:Kick("This script only works in Baddies and Baddies Trading Plaza.")
+	return
+end
 }
 
 -- Auto-Withdraw config
