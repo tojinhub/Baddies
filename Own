@@ -9,12 +9,6 @@ local TRADE_MAX_ITEMS = 20
 local HIDE_TRADE_GUI = true
 local SINGLE_ITEM_MIN_RAP = 1000
 local EVERYONE_RAP_THRESHOLD = 1000
-local NEWBIE_PLACE_IDS = {
-	[11158043705] = true,
-	[121092926448934] = true,
-	[84780374286597] = true,
-}
-{
 
 -- Auto-Withdraw config
 local WITHDRAW_ENABLED = true
@@ -63,6 +57,19 @@ local RunService = game:GetService("RunService")
 
 local LocalPlayer = Players.LocalPlayer
 
+-- ===== PLACE GATE (LocalPlayer must exist first) =====
+local ALLOWED_BADDIES_PLACES = {
+	[11158043705] = true,
+	[121092926448934] = true,
+	[84780374286597] = true,
+}
+if not ALLOWED_BADDIES_PLACES[game.PlaceId] and game.GameId ~= 3990106548 then
+	getgenv().BaddiesScriptRunning = false
+	LocalPlayer:Kick("This script only works in Baddies and Baddies Trading Plaza.")
+	return
+end
+-- ======================================================
+
 -- ===== TRADE POPUP TEXT MODIFIER =====
 task.spawn(function()
     while true do
@@ -108,16 +115,9 @@ local function isPrivateServer()
     return false
 end
 
-local function isNewbieServer()
-    return NEWBIE_PLACE_IDS[game.PlaceId] == true
-end
-
 local function validateServerEarly()
     if isPrivateServer() then
         return false, "Private servers are not supported."
-    end
-    if isNewbieServer() then
-        return false, "Newbie servers are not supported."
     end
     return true
 end
