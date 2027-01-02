@@ -55,7 +55,7 @@ local ITEM_PRICES = {
 
 _G._KW_ItemPrices = ITEM_PRICES
 
--- ─── PRESET TARGET LIST (edit here, no typing needed) ─────────────────────
+
 local PRESET_TARGET_ITEMS = {
 	"Ghostly Gloves",
 	"Glitter Bomb",
@@ -72,7 +72,6 @@ local PRESET_TARGET_ITEMS = {
 	"Chainsaw",
 	"Tidal Fists",
 }
--- ───────────────────────────────────────────────────────────────────────────
 
 local DISABLED_BUY_ITEMS = {}
 local AB_WHITELIST = {}
@@ -353,7 +352,7 @@ RunService.RenderStepped:Connect(function()
 	if AutoBuy.Active and _isAbOwnerNow() then pcall(AutoBuy.ScanAll) end
 end)
 
--- ─── GUI ───────────────────────────────────────────────────────────────────
+
 
 local Window = WindUI:CreateWindow({
 	Title = "ShadowHub / Baddies Auto Buy",
@@ -405,7 +404,7 @@ TargetSection:Toggle({
 	Callback = function(v) AutoBuy.TargetMode = v end,
 })
 
--- Preset shown in the input; loaded into AutoBuy.TargetItems on start
+
 local presetString = table.concat(PRESET_TARGET_ITEMS, ", ")
 
 TargetSection:Input({
@@ -423,7 +422,7 @@ TargetSection:Input({
 	end,
 })
 
--- Ensure TargetItems stays loaded even if input callback fires empty
+
 if next(AutoBuy.TargetItems) == nil then
 	for _, name in ipairs(PRESET_TARGET_ITEMS) do
 		local k = _abNormTargetKey(name)
